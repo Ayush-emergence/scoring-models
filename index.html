@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emergence Capital — Scoring Model Observatory</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0b0d;
+  --surface: #111318;
+  --surface-2: #181b22;
+  --surface-3: #1f232c;
+  --border: #2a2f3a;
+  --border-glow: #3b4255;
+  --text: #e8eaf0;
+  --text-dim: #8890a0;
+  --text-muted: #5c6478;
+  --accent: #4ee1a0;
+  --accent-dim: rgba(78,225,160,0.12);
+  --accent-2: #6c8cff;
+  --accent-2-dim: rgba(108,140,255,0.12);
+  --warn: #ff6b6b;
+  --warn-dim: rgba(255,107,107,0.12);
+  --gold: #ffd93d;
+  --gold-dim: rgba(255,217,61,0.12);
+  --purple: #b48eff;
+  --purple-dim: rgba(180,142,255,0.12);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* === HEADER === */
+.header {
+  padding: 48px 48px 0;
+  position: relative;
+}
+
+.header::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 300px;
+  background: radial-gradient(ellipse 60% 50% at 20% 0%, rgba(78,225,160,0.06) 0%, transparent 100%),
+              radial-gradient(ellipse 40% 40% at 80% 0%, rgba(108,140,255,0.04) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  position: relative;
+  z-index: 1;
+}
+
+.logo-mark {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 16px;
+}
+
+h1 {
+  font-family: 'Instrument Serif', serif;
+  font-size: 52px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -1px;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+h1 em {
+  font-style: italic;
+  color: var(--accent);
+}
+
+.subtitle {
+  font-size: 16px;
+  color: var(--text-dim);
+  max-width: 520px;
+  line-height: 1.6;
+}
+
+.header-stats {
+  display: flex;
+  gap: 32px;
+  margin-top: 8px;
+}
+
+.header-stat {
+  text-align: right;
+}
+
+.header-stat-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.header-stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-top: 4px;
+}
+
+/* === NAV TABS === */
+.nav {
+  display: flex;
+  gap: 4px;
+  padding: 40px 48px 0;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 2;
+}
+
+.nav-tab {
+  padding: 12px 24px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  user-select: none;
+  letter-spacing: 0.3px;
+}
+
+.nav-tab:hover { color: var(--text-dim); }
+.nav-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* === CONTENT === */
+.content {
+  padding: 40px 48px 80px;
+}
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; animation: fadeIn 0.3s ease; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* === MODEL CARDS GRID === */
+.models-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px;
+  margin-bottom: 48px;
+}
+
+.model-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s, transform 0.2s;
+  cursor: pointer;
+}
+
+.model-card:hover {
+  border-color: var(--border-glow);
+  transform: translateY(-2px);
+}
+
+.model-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 4px 24px rgba(78,225,160,0.08);
+}
+
+.model-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+}
+
+.model-card[data-status="production"]::before { background: var(--accent); }
+.model-card[data-status="candidate"]::before { background: var(--accent-2); }
+.model-card[data-status="baseline"]::before { background: var(--gold); }
+.model-card[data-status="deprecated"]::before { background: var(--text-muted); }
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+.card-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.card-version {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+.status-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 100px;
+}
+
+.status-badge.production { background: var(--accent-dim); color: var(--accent); }
+.status-badge.candidate { background: var(--accent-2-dim); color: var(--accent-2); }
+.status-badge.baseline { background: var(--gold-dim); color: var(--gold); }
+.status-badge.deprecated { background: var(--surface-3); color: var(--text-muted); }
+
+.card-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.metric-item {}
+
+.metric-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.metric-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.metric-value.good { color: var(--accent); }
+.metric-value.mid { color: var(--gold); }
+.metric-value.bad { color: var(--warn); }
+.metric-value.neutral { color: var(--text); }
+
+.card-type {
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+}
+
+.card-type span {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* === COMPARISON TABLE === */
+.comparison-section {
+  margin-top: 48px;
+}
+
+.section-title {
+  font-family: 'Instrument Serif', serif;
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.section-subtitle {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 24px;
+}
+
+.comparison-table-wrapper {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+thead th {
+  background: var(--surface-2);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  padding: 14px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+}
+
+thead th:first-child { border-radius: 12px 0 0 0; }
+thead th:last-child { border-radius: 0 12px 0 0; }
+
+tbody td {
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(42,47,58,0.5);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+tbody tr:hover { background: var(--surface-2); }
+
+td.label-cell {
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--text);
+  min-width: 200px;
+}
+
+td.best { color: var(--accent); font-weight: 600; }
+td.worst { color: var(--text-muted); }
+td.na-cell { color: var(--text-muted); font-style: italic; }
+
+/* === FEATURES PANEL === */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.feature-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.feature-block-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feature-block-title .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.feature-block-desc {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 16px;
+}
+
+.feature-list {
+  list-style: none;
+}
+
+.feature-list li {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(42,47,58,0.3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.feature-list li:last-child { border-bottom: none; }
+
+.feature-list li .fname { color: var(--text); }
+
+.feature-list li .fweight {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 100px;
+  background: var(--surface-3);
+  color: var(--text-dim);
+}
+
+.feature-list li .fweight.high { background: var(--accent-dim); color: var(--accent); }
+.feature-list li .fweight.med { background: var(--gold-dim); color: var(--gold); }
+
+/* === EVOLUTION TIMELINE === */
+.timeline {
+  position: relative;
+  padding-left: 40px;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, var(--accent), var(--accent-2), var(--purple), var(--text-muted));
+}
+
+.timeline-item {
+  position: relative;
+  margin-bottom: 40px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.timeline-item::before {
+  content: '';
+  position: absolute;
+  left: -33px;
+  top: 28px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+}
+
+.timeline-item:nth-child(2)::before { border-color: var(--accent-2); }
+.timeline-item:nth-child(3)::before { border-color: var(--purple); }
+.timeline-item:nth-child(4)::before { border-color: var(--gold); }
+.timeline-item:nth-child(5)::before { border-color: var(--text-muted); }
+
+.timeline-date {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.timeline-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.timeline-desc {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+
+.timeline-metrics {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.timeline-metric {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeline-metric .tm-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.timeline-metric .tm-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* === DETAIL PANEL === */
+.detail-panel {
+  margin-top: 48px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px;
+  display: none;
+}
+
+.detail-panel.visible { display: block; animation: fadeIn 0.3s ease; }
+
+.detail-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.detail-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  transition: all 0.2s;
+}
+
+.detail-close:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+
+.detail-section-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(42,47,58,0.3);
+  font-size: 13px;
+}
+
+.detail-row .dr-label { color: var(--text-dim); }
+.detail-row .dr-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+}
+
+/* === BARS === */
+.bar-chart {
+  margin-top: 24px;
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.bar-label {
+  font-size: 12px;
+  color: var(--text-dim);
+  width: 120px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.bar-track {
+  flex: 1;
+  height: 28px;
+  background: var(--surface-2);
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.8s cubic-bezier(0.16,1,0.3,1);
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bg);
+  min-width: fit-content;
+}
+
+.bar-fill.accent { background: var(--accent); }
+.bar-fill.blue { background: var(--accent-2); }
+.bar-fill.gold { background: var(--gold); }
+.bar-fill.purple { background: var(--purple); }
+.bar-fill.muted { background: var(--text-muted); }
+
+/* === INVERSIONS === */
+.inversions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.inversion-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  border-left: 3px solid var(--warn);
+}
+
+.inversion-feature {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.inversion-detail {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.inversion-detail .old { color: var(--warn); }
+.inversion-detail .new { color: var(--accent); }
+
+/* === RESPONSIVE === */
+@media (max-width: 768px) {
+  .header { padding: 24px; }
+  h1 { font-size: 32px; }
+  .nav { padding: 24px 24px 0; overflow-x: auto; }
+  .content { padding: 24px 24px 60px; }
+  .models-grid { grid-template-columns: 1fr; }
+  .detail-grid { grid-template-columns: 1fr; }
+  .header-top { flex-direction: column; gap: 24px; }
+  .header-stats { justify-content: flex-start; }
+  .header-stat { text-align: left; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="logo-mark">Emergence Capital</div>
+      <h1>Scoring Model <em>Observatory</em></h1>
+      <p class="subtitle">Side-by-side comparison of all scoring models across the account universe. Click any model card for full detail.</p>
+    </div>
+    <div class="header-stats">
+      <div class="header-stat">
+        <div class="header-stat-value">195,417</div>
+        <div class="header-stat-label">Total Accounts</div>
+      </div>
+      <div class="header-stat">
+        <div class="header-stat-value">5</div>
+        <div class="header-stat-label">Models Tracked</div>
+      </div>
+      <div class="header-stat">
+        <div class="header-stat-value">133</div>
+        <div class="header-stat-label">PSR+ Labels</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="nav">
+  <div class="nav-tab active" data-tab="overview">Overview</div>
+  <div class="nav-tab" data-tab="metrics">Metrics Head-to-Head</div>
+  <div class="nav-tab" data-tab="features">Feature Comparison</div>
+  <div class="nav-tab" data-tab="inversions">EDA Inversions</div>
+  <div class="nav-tab" data-tab="evolution">Evolution Timeline</div>
+</nav>
+
+<div class="content">
+
+  <!-- ===== OVERVIEW TAB ===== -->
+  <div class="tab-panel active" id="tab-overview">
+
+    <div class="models-grid">
+
+      <!-- V1 Production -->
+      <div class="model-card" data-status="deprecated" data-model="v1" onclick="showDetail('v1')">
+        <div class="card-header">
+          <div>
+            <div class="card-name">V1 Rule-Based</div>
+            <div class="card-version">Account_Score_V1__c</div>
+          </div>
+          <span class="status-badge deprecated">Deprecated</span>
+        </div>
+        <div class="card-metrics">
+          <div class="metric-item">
+            <div class="metric-label">ROC-AUC</div>
+            <div class="metric-value bad">N/A</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Grade A Rate</div>
+            <div class="metric-value bad">~2.4%</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">A/D Separation</div>
+            <div class="metric-value bad">~3.6x</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Features</div>
+            <div class="metric-value neutral">13</div>
+          </div>
+        </div>
+        <div class="card-type">
+          <span>Rule-based weighted</span>
+          <span>4 blocks</span>
+        </div>
+      </div>
+
+      <!-- V2 Production -->
+      <div class="model-card" data-status="production" data-model="v2" onclick="showDetail('v2')">
+        <div class="card-header">
+          <div>
+            <div class="card-name">V2 Calibrated</div>
+            <div class="card-version">Account_Score_V2__c &middot; In Production</div>
+          </div>
+          <span class="status-badge production">Production</span>
+        </div>
+        <div class="card-metrics">
+          <div class="metric-item">
+            <div class="metric-label">ROC-AUC (Opp)</div>
+            <div class="metric-value mid">0.622</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Grade A Rate</div>
+            <div class="metric-value mid">9.38%</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">A/D Separation</div>
+            <div class="metric-value mid">4.7x</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Features</div>
+            <div class="metric-value neutral">13</div>
+          </div>
+        </div>
+        <div class="card-type">
+          <span>Rule + LR weight tuning</span>
+          <span>4 blocks</span>
+        </div>
+      </div>
+
+      <!-- EDIE / Prometheus -->
+      <div class="model-card" data-status="baseline" data-model="edie" onclick="showDetail('edie')">
+        <div class="card-header">
+          <div>
+            <div class="card-name">EDIE (Prometheus)</div>
+            <div class="card-version">Sean Gura &middot; Statistical</div>
+          </div>
+          <span class="status-badge baseline">Baseline</span>
+        </div>
+        <div class="card-metrics">
+          <div class="metric-item">
+            <div class="metric-label">ROC-AUC (QR)</div>
+            <div class="metric-value mid">0.833</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Top 100 PSR+</div>
+            <div class="metric-value mid">26</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Q5/Q1 Sep.</div>
+            <div class="metric-value mid">15.5x</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Sub-models</div>
+            <div class="metric-value neutral">5</div>
+          </div>
+        </div>
+        <div class="card-type">
+          <span>Statistical / geometric mean</span>
+          <span>5 sub-models</span>
+        </div>
+      </div>
+
+      <!-- XGBoost v2 (Hybrid) -->
+      <div class="model-card" data-status="candidate" data-model="xgb2" onclick="showDetail('xgb2')">
+        <div class="card-header">
+          <div>
+            <div class="card-name">XGBoost v2 Hybrid</div>
+            <div class="card-version">EDDI + Firmographic combined</div>
+          </div>
+          <span class="status-badge candidate">Candidate</span>
+        </div>
+        <div class="card-metrics">
+          <div class="metric-item">
+            <div class="metric-label">ROC-AUC (PSR+)</div>
+            <div class="metric-value mid">0.684</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Top 100 PSR+</div>
+            <div class="metric-value bad">6</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Q5/Q1 Sep.</div>
+            <div class="metric-value good">103.8x</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Features</div>
+            <div class="metric-value neutral">11</div>
+          </div>
+        </div>
+        <div class="card-type">
+          <span>XGBoost (EDDI + original)</span>
+          <span>300 trees, depth 4</span>
+        </div>
+      </div>
+
+      <!-- XGBoost v3 -->
+      <div class="model-card" data-status="candidate" data-model="xgb3" onclick="showDetail('xgb3')">
+        <div class="card-header">
+          <div>
+            <div class="card-name">XGBoost v3</div>
+            <div class="card-version">25 features &middot; QR+/PSR+ retrained</div>
+          </div>
+          <span class="status-badge candidate">Top Candidate</span>
+        </div>
+        <div class="card-metrics">
+          <div class="metric-item">
+            <div class="metric-label">ROC-AUC (QR+)</div>
+            <div class="metric-value good">0.971</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Alpha PSR+ Rate</div>
+            <div class="metric-value good">15.84%</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">A/D Separation</div>
+            <div class="metric-value good">21x</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Features</div>
+            <div class="metric-value neutral">25</div>
+          </div>
+        </div>
+        <div class="card-type">
+          <span>XGBoost + SHAP</span>
+          <span>b2b_confidence #1</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- AUC BAR CHART -->
+    <div class="section-title">AUC Comparison</div>
+    <div class="section-subtitle">ROC-AUC across models (higher is better). Note: target variables differ — V2 uses Opp Created, EDIE uses QR, v3 uses QR+/PSR+.</div>
+
+    <div class="bar-chart">
+      <div class="bar-row">
+        <div class="bar-label">V2 Production</div>
+        <div class="bar-track"><div class="bar-fill muted" style="width:62.2%">0.622</div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">XGB v2 Hybrid</div>
+        <div class="bar-track"><div class="bar-fill purple" style="width:68.4%">0.684</div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">EDIE</div>
+        <div class="bar-track"><div class="bar-fill gold" style="width:83.3%">0.833</div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">XGB Phase 3</div>
+        <div class="bar-track"><div class="bar-fill blue" style="width:84.6%">0.846</div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">XGB v3</div>
+        <div class="bar-track"><div class="bar-fill accent" style="width:97.1%">0.971</div></div>
+      </div>
+    </div>
+
+    <!-- DETAIL PANEL (populated dynamically) -->
+    <div class="detail-panel" id="detail-panel">
+      <div class="detail-panel-header">
+        <div>
+          <div class="section-title" id="detail-title"></div>
+          <div class="section-subtitle" id="detail-subtitle"></div>
+        </div>
+        <button class="detail-close" onclick="closeDetail()">&times;</button>
+      </div>
+      <div class="detail-grid" id="detail-content"></div>
+    </div>
+  </div>
+
+  <!-- ===== METRICS TAB ===== -->
+  <div class="tab-panel" id="tab-metrics">
+    <div class="section-title">Metrics Head-to-Head</div>
+    <div class="section-subtitle">All available metrics compared across every model generation. Cells highlighted green = best in class.</div>
+
+    <div class="comparison-table-wrapper" style="margin-top:24px">
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>V1 Rule</th>
+            <th>V2 Production</th>
+            <th>EDIE</th>
+            <th>XGB v2 Hybrid</th>
+            <th>XGB v3</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="label-cell">ROC-AUC</td>
+            <td class="na-cell">N/A</td>
+            <td>0.622</td>
+            <td>0.833</td>
+            <td>0.684</td>
+            <td class="best">0.971</td>
+          </tr>
+          <tr>
+            <td class="label-cell">PR-AUC</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="best">0.414</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Target Variable</td>
+            <td>Opp Created</td>
+            <td>Opp Created</td>
+            <td>QR</td>
+            <td>PSR+</td>
+            <td class="best">QR+ / PSR+</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Grade A Opp Rate</td>
+            <td>~2.4%</td>
+            <td>9.38%</td>
+            <td class="na-cell">N/A</td>
+            <td>0.618%</td>
+            <td class="best">14.47%</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Alpha Tier PSR+ Rate</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="best">15.84%</td>
+          </tr>
+          <tr>
+            <td class="label-cell">A/D (or Q5/Q1) Separation</td>
+            <td>~3.6x</td>
+            <td>4.7x</td>
+            <td>15.5x</td>
+            <td class="best">103.8x</td>
+            <td>21x</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Top 100 PSR+ Count</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td>26</td>
+            <td>6</td>
+            <td class="best">37</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Grade B/C Clustering</td>
+            <td class="na-cell">N/A</td>
+            <td class="worst">92%</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="best">Resolved</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Grade D PSR+ Leakage</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="worst">61.5%</td>
+            <td>7.3%</td>
+            <td class="best">&lt;5%</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Unscored Accounts w/ Opps</td>
+            <td class="na-cell">N/A</td>
+            <td class="worst">384</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="best">0</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Overfit Gap</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="best">&lt;5%</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Model Type</td>
+            <td>Rule-based</td>
+            <td>Rule + LR tuned</td>
+            <td>Statistical</td>
+            <td>XGBoost</td>
+            <td>XGBoost</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Feature Count</td>
+            <td>13</td>
+            <td>13</td>
+            <td>5 sub-models</td>
+            <td>11</td>
+            <td class="best">25</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Top 10% Captures % of Positives</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="best">57%</td>
+          </tr>
+          <tr>
+            <td class="label-cell">Top 25% Captures % of Positives</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="na-cell">N/A</td>
+            <td class="best">77%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== FEATURES TAB ===== -->
+  <div class="tab-panel" id="tab-features">
+    <div class="section-title">Feature Comparison</div>
+    <div class="section-subtitle">Which fields each model uses and how they weight them.</div>
+
+    <div class="features-grid" style="margin-top:24px">
+
+      <!-- V1/V2 -->
+      <div class="feature-block">
+        <div class="feature-block-title"><span class="dot" style="background:var(--text-muted)"></span> V1/V2 Production (13 features)</div>
+        <div class="feature-block-desc">4 blocks: Financial Health 50%, Strategic Fit 15%, Deal Attributes 15%, Market Traction 10%</div>
+        <ul class="feature-list">
+          <li><span class="fname">RevenueScore</span><span class="fweight high">FH &middot; 50%</span></li>
+          <li><span class="fname">GrowthScore</span><span class="fweight med">FH &middot; 30%</span></li>
+          <li><span class="fname">FundingStrength</span><span class="fweight">FH &middot; 20%</span></li>
+          <li><span class="fname">IndustryMatch</span><span class="fweight high">SF &middot; 50%</span></li>
+          <li><span class="fname">BusinessModelScore</span><span class="fweight med">SF &middot; 30%</span></li>
+          <li><span class="fname">ICPsim</span><span class="fweight">SF &middot; 20%</span></li>
+          <li><span class="fname">OwnershipScore</span><span class="fweight high">DA &middot; 65%</span></li>
+          <li><span class="fname">AgeScore</span><span class="fweight med">DA &middot; 35%</span></li>
+          <li><span class="fname">VisitorsScore</span><span class="fweight high">MT &middot; 60%</span></li>
+          <li><span class="fname">HiringScore</span><span class="fweight med">MT &middot; 30%</span></li>
+          <li><span class="fname">TimingBonus</span><span class="fweight">MT &middot; 10%</span></li>
+          <li><span class="fname">FundingRecencyScore</span><span class="fweight">included</span></li>
+          <li><span class="fname">LeadershipScore</span><span class="fweight">included</span></li>
+        </ul>
+      </div>
+
+      <!-- EDIE -->
+      <div class="feature-block">
+        <div class="feature-block-title"><span class="dot" style="background:var(--gold)"></span> EDIE / Prometheus (5 sub-models)</div>
+        <div class="feature-block-desc">Combined via geometric mean. Each sub-model is a weighted formula using domain expertise.</div>
+        <ul class="feature-list">
+          <li><span class="fname">M1: Scale</span><span class="fweight high">emp_count bins</span></li>
+          <li><span class="fname">M2: Quality</span><span class="fweight med">ownership &times; age &times; growth &times; bm</span></li>
+          <li><span class="fname">M3: Fit</span><span class="fweight med">thesis_score + vertical</span></li>
+          <li><span class="fname">M4: Buyability</span><span class="fweight med">ownership + founder fatigue + funding</span></li>
+          <li><span class="fname">M5: Engagement</span><span class="fweight">activity signals</span></li>
+        </ul>
+      </div>
+
+      <!-- XGB v2 -->
+      <div class="feature-block">
+        <div class="feature-block-title"><span class="dot" style="background:var(--purple)"></span> XGBoost v2 Hybrid (11 features)</div>
+        <div class="feature-block-desc">Combines 4 EDDI sub-scores as features plus 7 original firmographic features.</div>
+        <ul class="feature-list">
+          <li><span class="fname">M1_Scale (EDDI)</span><span class="fweight med">sub-score</span></li>
+          <li><span class="fname">M2_Quality (EDDI)</span><span class="fweight med">sub-score</span></li>
+          <li><span class="fname">M3_Fit (EDDI)</span><span class="fweight med">sub-score</span></li>
+          <li><span class="fname">M4_Buyability (EDDI)</span><span class="fweight med">sub-score</span></li>
+          <li><span class="fname">emp_count</span><span class="fweight high">cascade</span></li>
+          <li><span class="fname">age</span><span class="fweight">computed</span></li>
+          <li><span class="fname">revenue_numeric</span><span class="fweight">Grata</span></li>
+          <li><span class="fname">Employee_Growth_Annual__c</span><span class="fweight">SF field</span></li>
+          <li><span class="fname">Best_Thesis_Score__c</span><span class="fweight">SF field</span></li>
+          <li><span class="fname">ownership_encoded</span><span class="fweight">ordinal</span></li>
+          <li><span class="fname">bm_encoded</span><span class="fweight">ordinal</span></li>
+        </ul>
+      </div>
+
+      <!-- XGB v3 -->
+      <div class="feature-block">
+        <div class="feature-block-title"><span class="dot" style="background:var(--accent)"></span> XGBoost v3 (25 features)</div>
+        <div class="feature-block-desc">Full feature set including b2b_confidence (top SHAP signal), EDDI sub-scores, firmographic, and enrichment fields.</div>
+        <ul class="feature-list">
+          <li><span class="fname">b2b_confidence</span><span class="fweight high">SHAP #1</span></li>
+          <li><span class="fname">emp_count (cascade)</span><span class="fweight high">SHAP top</span></li>
+          <li><span class="fname">BusinessModelScore</span><span class="fweight high">0.188</span></li>
+          <li><span class="fname">OwnershipScore</span><span class="fweight high">0.181</span></li>
+          <li><span class="fname">EmployeeCountScore</span><span class="fweight high">0.173</span></li>
+          <li><span class="fname">FundingStrength</span><span class="fweight med">0.117</span></li>
+          <li><span class="fname">GrowthScore</span><span class="fweight med">0.102</span></li>
+          <li><span class="fname">RevenueScore</span><span class="fweight med">0.095</span></li>
+          <li><span class="fname">VisitorsScore</span><span class="fweight">0.071</span></li>
+          <li><span class="fname">M1_Scale (EDDI)</span><span class="fweight">sub-score</span></li>
+          <li><span class="fname">M2_Quality (EDDI)</span><span class="fweight">sub-score</span></li>
+          <li><span class="fname">M3_Fit (EDDI)</span><span class="fweight">sub-score</span></li>
+          <li><span class="fname">M4_Buyability (EDDI)</span><span class="fweight">sub-score</span></li>
+          <li><span class="fname">Best_Thesis_Score__c</span><span class="fweight">SF field</span></li>
+          <li><span class="fname">Vertical_Focus__c</span><span class="fweight">encoded</span></li>
+          <li><span class="fname">Founded_Year / age</span><span class="fweight">computed</span></li>
+          <li><span class="fname">revenue_numeric</span><span class="fweight">Grata</span></li>
+          <li><span class="fname">Employee_Growth_Annual__c</span><span class="fweight">SF field</span></li>
+          <li><span class="fname">Grata_Ownership__c</span><span class="fweight">encoded</span></li>
+          <li><span class="fname">Grata_Funding_Type__c</span><span class="fweight">encoded</span></li>
+          <li><span class="fname">Grata_Business_Model__c</span><span class="fweight">encoded</span></li>
+          <li><span class="fname">is_b2b</span><span class="fweight">classifier</span></li>
+          <li><span class="fname">FundingRecency</span><span class="fweight">~0</span></li>
+          <li><span class="fname">AgeScore</span><span class="fweight">~0</span></li>
+          <li><span class="fname">ICPsim</span><span class="fweight">~0</span></li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===== INVERSIONS TAB ===== -->
+  <div class="tab-panel" id="tab-inversions">
+    <div class="section-title">EDA-Discovered Inversions</div>
+    <div class="section-subtitle">The V1/V2 model had 4 major scoring assumptions that were backwards according to 5,800+ actual opportunity outcomes.</div>
+
+    <div class="inversions-grid">
+      <div class="inversion-card">
+        <div class="inversion-feature">Ownership</div>
+        <div class="inversion-detail">
+          <span class="old">Old model: Bootstrapped scored highest</span><br>
+          <span class="new">Reality: Venture-backed = 10.07% opp rate vs Bootstrapped = 3.38%</span><br>
+          V1 had the direction completely reversed. XGBoost v3 learns this automatically.
+        </div>
+      </div>
+      <div class="inversion-card">
+        <div class="inversion-feature">Growth Rate</div>
+        <div class="inversion-detail">
+          <span class="old">Old model: &gt;80% hypergrowth scored highest</span><br>
+          <span class="new">Reality: 5-20% steady growth beats hypergrowth</span><br>
+          Hypergrowth companies are harder to acquire. Moderate growth is the sweet spot.
+        </div>
+      </div>
+      <div class="inversion-card">
+        <div class="inversion-feature">Company Age</div>
+        <div class="inversion-detail">
+          <span class="old">Old model: Younger companies scored higher</span><br>
+          <span class="new">Reality: 2009-2020 vintage beats pre-2000 and post-2020</span><br>
+          Founder fatigue curve peaks at 10-15 years. Too young = not ready, too old = already exited.
+        </div>
+      </div>
+      <div class="inversion-card">
+        <div class="inversion-feature">Funding Stage</div>
+        <div class="inversion-detail">
+          <span class="old">Old model: Bootstrapped = 100, more funding = lower score</span><br>
+          <span class="new">Reality: Series A/B outperforms bootstrapped on deal conversion</span><br>
+          Some institutional backing correlates with deal readiness.
+        </div>
+      </div>
+      <div class="inversion-card" style="border-left-color:var(--accent)">
+        <div class="inversion-feature">Employee Count (Missing)</div>
+        <div class="inversion-detail">
+          <span class="old">Old model: Not included at all</span><br>
+          <span class="new">Reality: #3 strongest signal (importance 0.173 in XGBoost)</span><br>
+          More reliable than revenue (Grata has 52% median error on revenue). Now the backbone of the Scale sub-model.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== EVOLUTION TAB ===== -->
+  <div class="tab-panel" id="tab-evolution">
+    <div class="section-title">Model Evolution</div>
+    <div class="section-subtitle">How the scoring system evolved from static rules to ML-driven prioritization.</div>
+
+    <div class="timeline" style="margin-top:32px">
+      <div class="timeline-item">
+        <div class="timeline-date">Early 2025</div>
+        <div class="timeline-title">V1 — Rule-Based Scoring</div>
+        <div class="timeline-desc">
+          Built by Joshua. 13 features across 4 blocks (Financial Health, Strategic Fit, Deal Attributes, Market Traction). Static weights with manual threshold curves. Revenue sweet spot $3M-$25M, bootstrapped companies scored highest, no employee count.
+        </div>
+        <div class="timeline-metrics">
+          <div class="timeline-metric"><span class="tm-label">Features:</span><span class="tm-value">13</span></div>
+          <div class="timeline-metric"><span class="tm-label">Grade A Rate:</span><span class="tm-value">~2.4%</span></div>
+          <div class="timeline-metric"><span class="tm-label">Type:</span><span class="tm-value">Rule-based</span></div>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-date">Feb 2026</div>
+        <div class="timeline-title">V2 — LR-Calibrated Weights</div>
+        <div class="timeline-desc">
+          Mohammed tuned V1 block weights using logistic regression coefficients (nudged each weight &plusmn;10%). Same 13 features, same architecture, better calibration. Deployed to Account_Score_V2__c in production. 92% of accounts cluster in B/C grades. 384 accounts with opportunities were never scored.
+        </div>
+        <div class="timeline-metrics">
+          <div class="timeline-metric"><span class="tm-label">AUC:</span><span class="tm-value" style="color:var(--gold)">0.622</span></div>
+          <div class="timeline-metric"><span class="tm-label">A Rate:</span><span class="tm-value">9.38%</span></div>
+          <div class="timeline-metric"><span class="tm-label">A/D:</span><span class="tm-value">4.7x</span></div>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-date">Mid-Mar 2026</div>
+        <div class="timeline-title">EDIE (Prometheus) — Sean's Statistical Model</div>
+        <div class="timeline-desc">
+          Sean built EDIE independently. 5 sub-models combined via geometric mean: Scale, Quality, Fit, Buyability, Engagement. Domain-expert weighted, not ML. Significantly better than V2 on Qualified Review target. Introduced the QR target variable as team standard.
+        </div>
+        <div class="timeline-metrics">
+          <div class="timeline-metric"><span class="tm-label">AUC (QR):</span><span class="tm-value" style="color:var(--gold)">0.833</span></div>
+          <div class="timeline-metric"><span class="tm-label">Top 100 PSR+:</span><span class="tm-value">26</span></div>
+          <div class="timeline-metric"><span class="tm-label">Q5/Q1:</span><span class="tm-value">15.5x</span></div>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-date">Late Mar 2026</div>
+        <div class="timeline-title">XGBoost v3 — 25-Feature ML Model</div>
+        <div class="timeline-desc">
+          Full ML rebuild. EDA against 5,800+ opportunities exposed 4 inversions in V1/V2. 9 model types tested, XGBoost won. Retrained on QR+/PSR+ labels with 195K account universe. b2b_confidence from V11 classifier is the strongest SHAP signal. Alpha tier (top 1%, ~2,052 accounts) hits 15.84% PSR+ rate.
+        </div>
+        <div class="timeline-metrics">
+          <div class="timeline-metric"><span class="tm-label">AUC (QR+):</span><span class="tm-value" style="color:var(--accent)">0.971</span></div>
+          <div class="timeline-metric"><span class="tm-label">A Rate:</span><span class="tm-value" style="color:var(--accent)">14.47%</span></div>
+          <div class="timeline-metric"><span class="tm-label">A/D:</span><span class="tm-value" style="color:var(--accent)">21x</span></div>
+          <div class="timeline-metric"><span class="tm-label">Alpha PSR+:</span><span class="tm-value" style="color:var(--accent)">15.84%</span></div>
+        </div>
+      </div>
+
+      <div class="timeline-item" style="border-left-color: var(--accent-2);">
+        <div class="timeline-date">Pending</div>
+        <div class="timeline-title">Next Steps</div>
+        <div class="timeline-desc">
+          Awaiting: b2b_confidence and is_b2b fields synced to SF Account object (Dwijesh). DNC reclaim logic decisions D1-D5 (Mohammed + Sean). Pipeline sign-off from Joshua. Head-to-head EDIE benchmark on identical QR test set needs Sean's scored output. SF write access for deploying v3 scores.
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Tab navigation
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// Model detail data
+const modelDetails = {
+  v1: {
+    title: 'V1 Rule-Based Scoring',
+    subtitle: 'Account_Score_V1__c — Built by Joshua',
+    left: {
+      title: 'Architecture',
+      rows: [
+        ['Type', 'Rule-based weighted formula'],
+        ['Blocks', '4 (FH 50%, SF 15%, DA 15%, MT 10%)'],
+        ['Features', '13'],
+        ['Missing Values', 'Default to 50 (neutral)'],
+        ['Grade Thresholds', 'A: >75, B: >50, C: >30, D: ≤30'],
+        ['Composite', 'FuzzyComposite → FinalScore'],
+        ['Risk Penalty', 'Applied for edge cases'],
+      ]
+    },
+    right: {
+      title: 'Known Issues',
+      rows: [
+        ['Ownership', 'Bootstrapped scored highest (inverted)'],
+        ['Growth', '>80% hypergrowth rewarded (inverted)'],
+        ['Age', 'Younger = better (inverted)'],
+        ['Funding', 'Less funding = better (inverted)'],
+        ['Employee Count', 'NOT INCLUDED (#3 signal)'],
+        ['Revenue Error', 'Grata has 52% median error rate'],
+        ['Differentiation', 'Poor — most accounts cluster mid-range'],
+      ]
+    }
+  },
+  v2: {
+    title: 'V2 Calibrated Production',
+    subtitle: 'Account_Score_V2__c — Mohammed\'s LR weight tuning',
+    left: {
+      title: 'Architecture',
+      rows: [
+        ['Type', 'Rule-based + LR weight adjustment'],
+        ['Base', 'Same V1 architecture, tuned weights'],
+        ['Tuning Method', 'LR coefficients, ±10% nudge per weight'],
+        ['Features', '13 (same as V1)'],
+        ['Status', 'Currently in SF production'],
+        ['Accounts Scored', '~195K universe'],
+        ['AUC', '0.622 (Opp Created target)'],
+      ]
+    },
+    right: {
+      title: 'Audit Findings',
+      rows: [
+        ['Grade A Opp Rate', '9.38%'],
+        ['Grade D Opp Rate', '1.98%'],
+        ['A/D Separation', '4.7x'],
+        ['B/C Clustering', '92% of all accounts'],
+        ['Recall Gap', '384 accounts with opps unscored'],
+        ['Rating', '6.5-7/10'],
+        ['Inversions', 'Same 4 as V1 (inherited)'],
+      ]
+    }
+  },
+  edie: {
+    title: 'EDIE (Prometheus)',
+    subtitle: 'Sean Gura\'s Emergence Deal Intelligence Engine',
+    left: {
+      title: 'Architecture',
+      rows: [
+        ['Type', 'Statistical / domain-expert weighted'],
+        ['Combination', 'Geometric mean of 5 sub-models'],
+        ['M1: Scale', 'Employee count bins (25→100, 50→95, etc.)'],
+        ['M2: Quality', 'Profitability proxy (own×age×growth×bm)'],
+        ['M3: Fit', 'Thesis alignment (score + vertical)'],
+        ['M4: Buyability', 'Acquisition likelihood (own+fatigue+funding)'],
+        ['M5: Engagement', 'Activity signals'],
+      ]
+    },
+    right: {
+      title: 'Performance',
+      rows: [
+        ['AUC (QR target)', '0.833'],
+        ['vs V2 AUC', '0.833 vs 0.622 (+34%)'],
+        ['Top 100 PSR+', '26 accounts'],
+        ['Top 100 Profile', '82% bootstrapped, 45 avg employees'],
+        ['Q5/Q1 Separation', '15.5x'],
+        ['Grade D PSR+ Leakage', '61.5% (major issue)'],
+        ['Key Insight', 'Revenue has 52% error; use employees'],
+      ]
+    }
+  },
+  xgb2: {
+    title: 'XGBoost v2 Hybrid',
+    subtitle: 'EDDI sub-scores + firmographic features combined',
+    left: {
+      title: 'Architecture',
+      rows: [
+        ['Type', 'XGBoost gradient boosted trees'],
+        ['Trees', '300, max_depth=4, lr=0.05'],
+        ['EDDI Features', 'M1_Scale, M2_Quality, M3_Fit, M4_Buyability'],
+        ['Original Features', 'emp, age, revenue, growth, thesis, own, bm'],
+        ['Total Features', '11'],
+        ['Training Set', '195K accounts, 133 PSR+ labels'],
+        ['Regularization', 'scale_pos_weight, subsample=0.8'],
+      ]
+    },
+    right: {
+      title: 'Performance',
+      rows: [
+        ['AUC (PSR+)', '0.684'],
+        ['Q5/Q1 Separation', '103.8x (best extreme separation)'],
+        ['Top 100 PSR+', '6 (low — ranks different accounts)'],
+        ['Top 100 Ownership', '94% bootstrapped'],
+        ['Top 100 Avg Employees', '33'],
+        ['Grade D PSR+ Share', '7.3% (vs EDIE 61.5%)'],
+        ['Monotonicity', 'Broken — Grade B has 0% PSR+'],
+      ]
+    }
+  },
+  xgb3: {
+    title: 'XGBoost v3',
+    subtitle: '25 features — QR+/PSR+ retrained — Top candidate',
+    left: {
+      title: 'Architecture',
+      rows: [
+        ['Type', 'XGBoost gradient boosted trees'],
+        ['Features', '25 (EDDI subs + firmographic + classifier)'],
+        ['Training Labels', 'QR+ and PSR+ (Qualified Review+)'],
+        ['Training Size', '195K accounts, 133 PSR+ positive labels'],
+        ['Top SHAP Signal', 'b2b_confidence (from V11 classifier)'],
+        ['Tier System', 'Alpha (top 1%) → Beta → Gamma → Delta'],
+        ['Alpha Size', '~2,052 accounts'],
+      ]
+    },
+    right: {
+      title: 'Performance',
+      rows: [
+        ['AUC (QR+)', '0.971'],
+        ['vs EDIE AUC', '+16.6% improvement'],
+        ['Alpha PSR+ Rate', '15.84% (1 in 6 becomes a deal)'],
+        ['Grade A Rate (Phase 3)', '14.47% (6x improvement over V1)'],
+        ['A/D Separation', '21x'],
+        ['Top 10% Captures', '57% of all positives'],
+        ['Top 25% Captures', '77% of all positives'],
+      ]
+    }
+  }
+};
+
+function showDetail(modelId) {
+  const data = modelDetails[modelId];
+  const panel = document.getElementById('detail-panel');
+
+  // Deselect all cards, select clicked one
+  document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+  document.querySelector(`[data-model="${modelId}"]`).classList.add('selected');
+
+  document.getElementById('detail-title').textContent = data.title;
+  document.getElementById('detail-subtitle').textContent = data.subtitle;
+
+  let html = '';
+
+  // Left column
+  html += '<div>';
+  html += `<div class="detail-section-title">${data.left.title}</div>`;
+  data.left.rows.forEach(([label, value]) => {
+    html += `<div class="detail-row"><span class="dr-label">${label}</span><span class="dr-value">${value}</span></div>`;
+  });
+  html += '</div>';
+
+  // Right column
+  html += '<div>';
+  html += `<div class="detail-section-title">${data.right.title}</div>`;
+  data.right.rows.forEach(([label, value]) => {
+    html += `<div class="detail-row"><span class="dr-label">${label}</span><span class="dr-value">${value}</span></div>`;
+  });
+  html += '</div>';
+
+  document.getElementById('detail-content').innerHTML = html;
+  panel.classList.add('visible');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function closeDetail() {
+  document.getElementById('detail-panel').classList.remove('visible');
+  document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+}
+</script>
+
+</body>
+</html>
